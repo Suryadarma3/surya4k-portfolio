@@ -1,0 +1,35 @@
+{
+  "entities": {
+    "comment": {
+      "title": "Comment",
+      "description": "A live comment from a user",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the user who left the comment"
+        },
+        "email": {
+          "type": "string",
+          "description": "The email of the user who left the comment"
+        },
+        "message": {
+          "type": "string",
+          "description": "The comment message"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the comment was created"
+        }
+      },
+      "required": ["name", "email", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "comments": {
+      "schema": "comment",
+      "description": "A collection of live comments from visitors"
+    }
+  }
+}

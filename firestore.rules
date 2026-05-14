@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /test/{id} {
+      allow read: if true;
+    }
+
+    // Mengizinkan semua orang untuk membaca komentar
+    match /comments/{commentId} {
+      allow read: if true;
+
+      // Mengizinkan orang mengirim komentar baru jika datanya sesuai skema
+      allow create: if request.resource.data.keys().hasAll(['name', 'email', 'message', 'createdAt'])
+                   && request.resource.data.name is string
+                   && request.resource.data.message is string;
+      
+      allow update, delete: if false;
+    }
+
+    // Blokir akses ke data lainnya (hanya uji coba dan komenter yang diizinkan)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
