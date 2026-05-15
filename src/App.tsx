@@ -10,6 +10,7 @@ import {
 import { collection, addDoc, serverTimestamp, query, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
 import { db } from './lib/firebase';
 import { handleFirestoreError, OperationType } from './lib/firestoreUtils';
+import { ScrollSectionDots, VelocityMarquee } from './lib/scrollFx';
 
 interface ToastData {
   message: string;
@@ -2640,6 +2641,18 @@ export default function App() {
          <ToastContext.Provider value={{ showToast }}>
            <Navbar onPageChange={setCurrentPage} currentPage={currentPage} />
            
+           {currentPage === 'portfolio' && (
+             <ScrollSectionDots
+               sections={[
+                 { id: 'home', label: 'Home' },
+                 { id: 'behind-the-build', label: 'About' },
+                 { id: 'creative-stack', label: 'Stack' },
+                 { id: 'selected-builds', label: 'Builds' },
+                 { id: 'contact', label: 'Contact' },
+               ]}
+             />
+           )}
+           
            <AnimatePresence mode="wait">
              {currentPage === 'portfolio' ? (
                <motion.main 
@@ -2653,6 +2666,7 @@ export default function App() {
                  <Hero />
                  <About />
                  <Skills />
+                 <VelocityMarquee text="Crafted with precision" baseVelocity={25} />
                  <Projects />
                  <Contact />
                </motion.main>
