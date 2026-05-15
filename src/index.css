@@ -183,6 +183,19 @@ html {
     }
   }
 
+  /* Conic spin used by Project3DCard animated gold border */
+  @property --angle {
+    syntax: "<angle>";
+    initial-value: 0deg;
+    inherits: false;
+  }
+
+  @keyframes spinBorder {
+    to {
+      --angle: 360deg;
+    }
+  }
+
   .hover-border-glow {
     transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   }
