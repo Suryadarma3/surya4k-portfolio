@@ -10,6 +10,7 @@ import {
 import { collection, addDoc, serverTimestamp, query, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
 import { db } from './lib/firebase';
 import { handleFirestoreError, OperationType } from './lib/firestoreUtils';
+import { ScrollSectionDots, VelocityMarquee } from './lib/scrollFx';
 
 interface ToastData {
   message: string;
@@ -1326,6 +1327,129 @@ const ProjectMockup = ({ title }: { title: string }) => {
   }
   return null;
 }
+
+// ============================================================================
+// Project3DCard — enhanced 3D wrapper for the Selected Builds section.
+// Stacked on top of Tilt3DCard primitives but does NOT modify them.
+// Adds: cursor-follow spotlight, layered depth, scroll-linked subtle rotation,
+// and an animated conic gold border. Color palette is preserved (gold + cream).
+// ============================================================================
+const Project3DCard = ({
+  children,
+  className = "",
+  index = 0,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  index?: number;
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 50, active: false });
+  const [isTouch, setIsTouch] = useState(false);
+
+  useEffect(() => {
+    const checkTouch = () => {
+      setIsTouch(
+        "ontouchstart" in window ||
+          navigator.maxTouchPoints > 0 ||
+          window.innerWidth < 1024
+      );
+    };
+    checkTouch();
+    window.addEventListener("resize", checkTouch);
+    return () => window.removeEventListener("resize", checkTouch);
+  }, []);
+
+  // Scroll-linked subtle rotation (each card slightly tilts as it enters/leaves)
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+  const scrollRotate = useTransform(scrollYProgress, [0, 0.5, 1], [4, 0, -4]);
+  const scrollY = useTransform(scrollYProgress, [0, 0.5, 1], [30, 0, -20]);
+  const springScrollRotate = useSpring(scrollRotate, { stiffness: 80, damping: 20 });
+  const springScrollY = useSpring(scrollY, { stiffness: 80, damping: 20 });
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!ref.current || isTouch) return;
+    const rect = ref.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const px = x / rect.width;
+    const py = y / rect.height;
+    const max = 12;
+    setTilt({
+      rx: -(py - 0.5) * 2 * max,
+      ry: (px - 0.5) * 2 * max,
+      mx: px * 100,
+      my: py * 100,
+      active: true,
+    });
+  };
+
+  const handleLeave = () => setTilt({ rx: 0, ry: 0, mx: 50, my: 50, active: false });
+
+  return (
+    <motion.div
+      ref={ref}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      style={{
+        rotateZ: isTouch ? 0 : (springScrollRotate as any),
+        y: isTouch ? 0 : (springScrollY as any),
+        rotateX: isTouch ? 0 : tilt.rx,
+        rotateY: isTouch ? 0 : tilt.ry,
+        transformStyle: "preserve-3d",
+        transformPerspective: 1200,
+      }}
+      transition={{ type: "spring", stiffness: 200, damping: 25 }}
+      className={`relative ${className}`}
+    >
+      {/* Animated conic gold border (very subtle, only visible on hover) */}
+      <div
+        className="pointer-events-none absolute -inset-[1px] rounded-[1.85rem] opacity-0 transition-opacity duration-500"
+        style={{
+          opacity: tilt.active ? 0.6 : 0,
+          background:
+            "conic-gradient(from var(--angle, 0deg), rgba(201,168,76,0) 0deg, rgba(232,208,138,0.55) 90deg, rgba(201,168,76,0) 180deg, rgba(232,208,138,0.35) 270deg, rgba(201,168,76,0) 360deg)",
+          animation: tilt.active ? "spinBorder 6s linear infinite" : "none",
+          mask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+          WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+          maskComposite: "exclude",
+          WebkitMaskComposite: "xor",
+          padding: "1px",
+        }}
+      />
+
+      {/* Cursor-follow spotlight glare */}
+      <div
+        className="pointer-events-none absolute inset-0 rounded-[1.75rem] transition-opacity duration-300"
+        style={{
+          background: `radial-gradient(circle at ${tilt.mx}% ${tilt.my}%, rgba(232,208,138,0.18), rgba(232,208,138,0) 45%)`,
+          opacity: tilt.active ? 1 : 0,
+          mixBlendMode: "screen",
+          zIndex: 2,
+        }}
+      />
+
+      {/* Inner content with depth — children get translateZ via inner wrappers */}
+      <div className="relative" style={{ transform: "translateZ(0)" }}>
+        {children}
+      </div>
+
+      {/* Soft floor shadow that grows when active */}
+      <div
+        className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 h-8 rounded-full blur-2xl transition-all duration-500"
+        style={{
+          width: tilt.active ? "85%" : "70%",
+          background: "rgba(201,168,76,0.18)",
+          opacity: tilt.active ? 0.55 : 0.25,
+        }}
+      />
+    </motion.div>
+  );
+};
+
 const Projects = () => {
   const { showToast } = React.useContext(ToastContext);
   const [selectedProject, setSelectedProject] = useState<any>(null);
@@ -1415,10 +1539,11 @@ const Projects = () => {
               }}
               className="perspective-1000"
             >
+              <Project3DCard index={i} className="h-full">
               <Tilt3DCard className="group h-full liquid-glass rounded-[1.75rem] p-3 relative flex flex-col transition-all duration-500 hover:shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-gold-antique/10 shine-effect hover-border-glow">
                  
                  {/* Mockup Preview Area */}
-                 <div className="h-48 w-full rounded-[1.5rem] bg-[#f5f0e8]/[0.02] border border-gold-antique/10 mb-5 relative overflow-hidden group-hover:bg-gold-antique/[0.04] transition-colors flex items-center justify-center">
+                 <div className="h-48 w-full rounded-[1.5rem] bg-[#f5f0e8]/[0.02] border border-gold-antique/10 mb-5 relative overflow-hidden group-hover:bg-gold-antique/[0.04] transition-colors flex items-center justify-center" style={{ transform: 'translateZ(40px)', transformStyle: 'preserve-3d' }}>
                    <div className="absolute inset-0 bg-gradient-to-br from-gold-antique/5 to-transparent opacity-50" />
                    {/* Realistic mini UI mockup */}
                    <div className="w-[85%] h-[85%] rounded-xl border border-gold-antique/20 bg-[#0a0a0f]/80 relative z-10 shadow-2xl transform group-hover:scale-[1.02] transition-transform duration-500 overflow-hidden">
@@ -1426,7 +1551,7 @@ const Projects = () => {
                    </div>
                    
                     {/* Status Chip */}
-                    <div className="absolute top-4 right-4 z-20">
+                    <div className="absolute top-4 right-4 z-20" style={{ transform: 'translateZ(20px)' }}>
                       <div className="px-3 py-1 liquid-glass rounded-full text-[8px] uppercase font-bold tracking-widest text-[#f5f0e8] flex items-center gap-1.5 shadow-md border border-gold-antique/20">
                         {["Live Build", "Operational", "Current", "Live Polish", "Improving"].includes(project.status) ? (
                           <span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
@@ -1438,16 +1563,16 @@ const Projects = () => {
                     </div>
                  </div>
 
-                 <div className="px-4 pb-4 flex flex-col flex-grow">
+                 <div className="px-4 pb-4 flex flex-col flex-grow" style={{ transform: 'translateZ(25px)', transformStyle: 'preserve-3d' }}>
                     <h3 className="text-2xl font-heading italic text-cream-white mb-2">{project.title}</h3>
                     <p className="text-xs font-light text-blue-gray mb-6 leading-relaxed opacity-90">{project.desc}</p>
                     
-                    <div className="mb-6 p-4 rounded-xl bg-gold-antique/[0.03] border border-gold-antique/10">
+                    <div className="mb-6 p-4 rounded-xl bg-gold-antique/[0.03] border border-gold-antique/10" style={{ transform: 'translateZ(8px)' }}>
                       <span className="text-[9px] uppercase tracking-widest font-bold text-gold-antique/60 block mb-2">Design Note</span>
                       <p className="text-[10px] text-blue-gray/80 italic font-body leading-relaxed">{project.designNote}</p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 mb-8">
+                    <div className="flex flex-wrap gap-2 mb-8" style={{ transform: 'translateZ(15px)' }}>
                       {project.tech.map((t) => (
                         <span key={t} className="px-2.5 py-1 text-[8px] uppercase font-bold tracking-widest bg-gold-antique/5 border border-gold-antique/10 rounded-lg text-blue-gray/70">
                           {t}
@@ -1455,7 +1580,7 @@ const Projects = () => {
                       ))}
                     </div>
 
-                    <div className="flex items-stretch gap-3 mt-auto">
+                    <div className="flex items-stretch gap-3 mt-auto" style={{ transform: 'translateZ(30px)' }}>
                       <MagneticButton className="flex-[2]">
                         <button 
                           onClick={() => showToast("Preview coming soon for " + project.title)}
@@ -1476,6 +1601,7 @@ const Projects = () => {
                     </div>
                  </div>
               </Tilt3DCard>
+              </Project3DCard>
             </motion.div>
           ))}
         </motion.div>
@@ -2515,6 +2641,18 @@ export default function App() {
          <ToastContext.Provider value={{ showToast }}>
            <Navbar onPageChange={setCurrentPage} currentPage={currentPage} />
            
+           {currentPage === 'portfolio' && (
+             <ScrollSectionDots
+               sections={[
+                 { id: 'home', label: 'Home' },
+                 { id: 'behind-the-build', label: 'About' },
+                 { id: 'creative-stack', label: 'Stack' },
+                 { id: 'selected-builds', label: 'Builds' },
+                 { id: 'contact', label: 'Contact' },
+               ]}
+             />
+           )}
+           
            <AnimatePresence mode="wait">
              {currentPage === 'portfolio' ? (
                <motion.main 
@@ -2528,6 +2666,7 @@ export default function App() {
                  <Hero />
                  <About />
                  <Skills />
+                 <VelocityMarquee text="Crafted with precision" baseVelocity={25} />
                  <Projects />
                  <Contact />
                </motion.main>
